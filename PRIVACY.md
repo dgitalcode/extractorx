@@ -9,7 +9,7 @@ ExtractorX, by D-GITALCODE. Last updated on 24 December 2026.
 - Your settings
 - A history of past extractions: file names, folders and dates. You can clear it in the app
 - A technical log with file names and folders, never the content of your documents
-- The pictures and reports you extract, in the folder you choose
+- The pictures and reports of each document you open. ExtractorX saves them as soon as it has read the document, in your Pictures folder unless you choose another one in Settings. This includes pictures from a protected PDF: the saved copies have no password
 
 The password of a protected PDF is used once to open it. It is never saved.
 
