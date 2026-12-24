@@ -45,7 +45,15 @@ Built by [D-GITALCODE](https://www.dgitalcode.com). **Need a tool like this for 
 
 ![The Arabic interface in darkroom mode](docs/screenshots/arabic.png)
 
-## Run it
+## Install it
+
+**[Get ExtractorX from Microsoft Store](https://apps.microsoft.com/detail/9PDX3NCH7NQD)**, free, for Windows 10 and 11. Or, in a terminal:
+
+```
+winget install 9PDX3NCH7NQD --source msstore
+```
+
+## Run it from the source
 
 Python 3.11 or newer:
 
