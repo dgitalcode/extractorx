@@ -33,9 +33,7 @@ class AppSettings:
     theme: str = "light"
     language: str = field(default_factory=system_language)
     duplicate_mode: str = "separate"
-    report_formats: List[str] = field(
-        default_factory=lambda: list(REPORT_FORMAT_CHOICES)
-    )
+    report_formats: List[str] = field(default_factory=list)
 
 
 class SettingsService:

@@ -57,6 +57,7 @@ def run(arguments: Sequence[str]) -> int:
     if not single_window.listen(studio.receive) and single_window.hand_over(documents):
         studio.close()
         return 0
+    studio.remove_leftovers()
     if documents:  # "Open with", or files dropped on the EXE
         studio.addUrls([QUrl.fromLocalFile(d) for d in documents])
     code = app.exec()

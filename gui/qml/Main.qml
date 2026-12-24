@@ -102,6 +102,7 @@ Window {
         id: exportDialog
         property var args: []
         title: studio.t.export_folder
+        currentFolder: studio.exportFolder
         onAccepted: studio.export(selectedFolder, args[0], args[1], args[2])
     }
 }

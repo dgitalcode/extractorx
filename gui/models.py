@@ -51,7 +51,6 @@ class Document:
     images: int = 0
     skipped: int = 0
     error: str = ""
-    folder: Optional[Path] = None
     password: str = field(default="", repr=False)
 
     @property

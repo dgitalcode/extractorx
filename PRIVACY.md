@@ -7,15 +7,17 @@ ExtractorX, by D-GITALCODE. Last updated on 24 December 2026.
 ## What is kept on your computer
 
 - Your settings
-- A history of past extractions: file names, folders and dates. You can clear it in the app
+- A history of your exports: file names, folders and dates. You can clear it in the app
 - A technical log with file names and folders, never the content of your documents
-- The pictures and reports of each document you open. ExtractorX saves them as soon as it has read the document, in your Pictures folder unless you choose another one in Settings. This includes pictures from a protected PDF: the saved copies have no password
+- The pictures and reports you export, in the folder you choose. Pictures exported from a protected PDF have no password
+
+While the window is open, the pictures on the table are in a temporary folder, also those from a protected PDF. It is deleted when you close the window or start a new sheet. If the app is stopped by force or by a power cut, that folder stays until a later start of ExtractorX, at least one day after.
 
 The password of a protected PDF is used once to open it. It is never saved.
 
 Text recognition uses the one built into Windows and runs offline.
 
-If you installed ExtractorX from the Microsoft Store, uninstalling it removes its settings, history and log. The pictures you extracted stay where you saved them.
+If you installed ExtractorX from the Microsoft Store, uninstalling it removes its settings, history and log. The pictures you exported stay where you saved them.
 
 ## Links
 

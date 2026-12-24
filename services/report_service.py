@@ -1,4 +1,4 @@
-"""Reports written next to the images of each document: TXT, PDF, Excel."""
+"""Reports written next to exported images: TXT, PDF, Excel."""
 
 from __future__ import annotations
 
@@ -8,17 +8,24 @@ from typing import Iterable, List, Optional
 
 import config
 from core.extractor import ExtractionSummary
-from utils.format_utils import format_duration, format_size, format_timestamp
+from utils.format_utils import format_size, format_timestamp
+from utils.path_utils import unique_path
 
 _SEPARATOR = "=" * 80
 _SUBSEPARATOR = "-" * 80
 
 
+def _source_name(summary: ExtractionSummary) -> str:
+    if len(summary.results) == 1:
+        return summary.results[0].source.name
+    return f"{len(summary.results)} documents"
+
+
 class ReportService:
     """Produce extraction reports in TXT, PDF, XLSX and metadata formats.
 
-    Reports are generated per source document, inside that document's own
-    output folder, so every extracted file is fully self-contained.
+    A report describes one export, which may hold pictures of several
+    documents. An older report in the same folder is never replaced.
     """
 
     def __init__(self, logger: logging.Logger) -> None:
@@ -33,8 +40,8 @@ class ReportService:
         """Generate the selected report formats (default: all) in ``output_dir``.
 
         Args:
-            summary: Statistics scoped to a single source document.
-            output_dir: The document's dedicated output folder.
+            summary: The exported pictures, grouped by document.
+            output_dir: The folder that holds them.
             formats: Subset of {"txt", "pdf", "xlsx", "metadata"}.
 
         """
@@ -66,13 +73,9 @@ class ReportService:
 
     def generate_txt(self, summary: ExtractionSummary, output_dir: Path) -> Path:
         """Write the plain-text summary report."""
-        path = output_dir / config.REPORT_TXT_FILENAME
+        path = unique_path(output_dir / config.REPORT_TXT_FILENAME)
         breakdown = summary.format_breakdown
-
-        source_name = (
-            summary.results[0].source.name if len(summary.results) == 1
-            else f"{len(summary.results)} document(s)"
-        )
+        source_name = _source_name(summary)
         lines: List[str] = [
             _SEPARATOR,
             f"{config.BRAND} IMAGE EXTRACTION REPORT",
@@ -86,13 +89,11 @@ class ReportService:
             _SUBSEPARATOR,
             f"Source Document:  {source_name}",
             f"Timestamp:        {format_timestamp(summary.started_at)}",
-            f"Processing Time:  {format_duration(summary.processing_time_seconds)}",
             f"Total Data:       {format_size(summary.total_size_bytes)}",
             "",
             "IMAGE STATISTICS:",
             _SUBSEPARATOR,
             f"Total Images Extracted: {summary.total_images}",
-            f"Unreadable Pictures:    {summary.skipped_count}",
             f"Duplicates Detected:    {summary.duplicate_count}",
             "",
             "Images by Format:",
@@ -113,7 +114,6 @@ class ReportService:
                 f"({result.total_images} images, "
                 f"{result.duplicate_count} duplicates)"
             )
-            lines.append(f"         Path:    {result.source.resolve()}")
             if result.success and result.format_breakdown:
                 formats = ", ".join(
                     f"{fmt}: {count}"
@@ -124,8 +124,6 @@ class ReportService:
                 lines.append(f"         Error: {result.error}")
         lines += [
             "",
-            _SEPARATOR,
-            f"Output Folder: {output_dir.resolve()}",
             _SEPARATOR,
             "END OF REPORT",
             _SEPARATOR,
@@ -143,8 +141,8 @@ class ReportService:
         if not images:
             return None
         return write_contact_sheet(
-            images, output_dir / config.REPORT_PDF_FILENAME,
-            summary.results[0].source.name)
+            images, unique_path(output_dir / config.REPORT_PDF_FILENAME),
+            _source_name(summary))
 
     # ---------------------------------------------------------------- XLSX
 
@@ -157,7 +155,7 @@ class ReportService:
             self._logger.warning("openpyxl not installed - skipping XLSX report")
             return None
 
-        path = output_dir / config.REPORT_XLSX_FILENAME
+        path = unique_path(output_dir / config.REPORT_XLSX_FILENAME)
         workbook = Workbook()
 
         header_font = Font(bold=True, color="FFFFFF")
@@ -172,16 +170,11 @@ class ReportService:
         sheet["A2"] = f"{config.BRAND} — {config.COMPANY_SITE}"
         sheet["A3"] = f"Application: {config.APP_NAME} v{config.APP_VERSION}"
 
-        source_name = (
-            summary.results[0].source.name if len(summary.results) == 1
-            else f"{len(summary.results)} document(s)"
-        )
         rows = [
-            ("Source Document", source_name),
+            ("Source Document", _source_name(summary)),
             ("Timestamp", format_timestamp(summary.started_at)),
             ("Total Images", summary.total_images),
             ("Duplicates Detected", summary.duplicate_count),
-            ("Processing Time", format_duration(summary.processing_time_seconds)),
             ("Total Data", format_size(summary.total_size_bytes)),
         ]
         for offset, (label, value) in enumerate(rows, start=5):
@@ -248,7 +241,7 @@ class ReportService:
             self._logger.warning("openpyxl not installed - skipping metadata export")
             return None
 
-        path = output_dir / config.REPORT_METADATA_FILENAME
+        path = unique_path(output_dir / config.REPORT_METADATA_FILENAME)
         workbook = Workbook()
         sheet = workbook.active
         sheet.title = "Image Metadata"
@@ -262,7 +255,7 @@ class ReportService:
 
         headers = (
             "Source File", "Found On", "Image Name", "Format", "Width", "Height",
-            "Size (KB)", "Hash (SHA-256)", "Output Path",
+            "Size (KB)", "Hash (SHA-256)", "File",
         )
         header_font = Font(bold=True, color="FFFFFF")
         header_fill = PatternFill("solid", fgColor="16201F")
@@ -279,7 +272,8 @@ class ReportService:
                     image.saved_path.name if image.saved_path else "(skipped)",
                     image.format_folder, image.width, image.height,
                     round(image.size_bytes / 1024, 2), image.sha256,
-                    str(image.saved_path or ""),
+                    image.saved_path.relative_to(output_dir).as_posix()
+                    if image.saved_path else "",
                 )
                 for column, value in enumerate(values, start=1):
                     cell = sheet.cell(row=row, column=column, value=value)

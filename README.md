@@ -6,7 +6,7 @@
 
 **Drop in your Word, PowerPoint and PDF files. Every picture inside them lands on the table.**
 
-[![Version](https://img.shields.io/badge/version-3.1.0-ffc91f?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-3.2.0-ffc91f?style=flat-square)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-0f1314?style=flat-square)](LICENSE)
 
@@ -34,7 +34,7 @@ Built by [D-GITALCODE](https://www.dgitalcode.com). **Need a tool like this for 
 | **Searches by color** | Click red, and see the red ones |
 | **Has a loupe** | Move it over the table to look closer |
 | **Exports for the web** | Original, WebP, JPG or PNG, a maximum size, a folder or one ZIP, with clear file names such as `Spring_catalog-page-3-036.webp` |
-| **Prints a contact sheet** | A PDF with film strips to send to a client, plus Excel and text reports |
+| **Prints a contact sheet** | A PDF with film strips to send to a client, plus Excel and text reports. Choose them in Settings, and they come with the export |
 | **Stays private** | Everything happens on your computer. The app has no network code. See the [privacy policy](PRIVACY.md) |
 
 | Choose with a wax pencil | Look closer |
@@ -79,7 +79,7 @@ Version 3 was tested on Windows 11. More detail: [docs/SETUP.md](docs/SETUP.md).
 
 1. Drop documents or a folder on the window.
 2. Click the pictures you want. A red ring marks each one.
-3. Choose the format and the size, then **Export**. With nothing picked, everything shown is exported.
+3. Choose the format and the size, then **Export**. With nothing picked, everything shown is exported. Nothing is saved before that.
 
 Keys: arrows to move, `Space` to pick, `L` for the loupe, `Ctrl+C` to copy the picture, `Ctrl+A` to pick everything shown, `Ctrl+O` to add documents.
 

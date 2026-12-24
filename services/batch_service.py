@@ -15,7 +15,6 @@ from core.extractor import (
     ExtractionSummary,
     create_extractor,
 )
-from services.report_service import ReportService
 from utils.hash_utils import DuplicateDetector
 from utils.path_utils import ensure_directory
 
@@ -50,15 +49,12 @@ class BatchService:
         output_dir: Path,
         callbacks: BatchCallbacks,
         duplicate_mode: str = "separate",
-        report_formats: Optional[Sequence[str]] = None,
         passwords: Optional[Mapping[Path, str]] = None,
     ) -> bool:
         """Queue ``documents`` and start the background worker.
 
         Args:
             duplicate_mode: "separate", "skip" or "keep".
-            report_formats: Report formats to generate (None = all,
-                empty sequence = none).
             passwords: Passwords of protected documents. Used once, never
                 logged or saved.
 
@@ -77,7 +73,7 @@ class BatchService:
             target=self._run,
             args=(
                 [Path(d) for d in documents], Path(output_dir), callbacks,
-                duplicate_mode, report_formats, dict(passwords or {}),
+                duplicate_mode, dict(passwords or {}),
             ),
             daemon=True,
             name="ExtractorX-BatchWorker",
@@ -103,13 +99,12 @@ class BatchService:
         output_dir: Path,
         callbacks: BatchCallbacks,
         duplicate_mode: str,
-        report_formats: Optional[Sequence[str]],
         passwords: Mapping[Path, str],
     ) -> None:
         summary = ExtractionSummary(output_dir=output_dir)
         try:
             self._work(summary, documents, output_dir, callbacks,
-                       duplicate_mode, report_formats, passwords)
+                       duplicate_mode, passwords)
         except Exception as exc:  # e.g. the output folder cannot be written
             self._logger.exception("Batch stopped: %s", exc)
             for document in documents[len(summary.results):]:
@@ -123,12 +118,10 @@ class BatchService:
 
     def _work(
         self, summary: ExtractionSummary, documents: list[Path], output_dir: Path,
-        callbacks: BatchCallbacks, duplicate_mode: str,
-        report_formats: Optional[Sequence[str]], passwords: Mapping[Path, str],
+        callbacks: BatchCallbacks, duplicate_mode: str, passwords: Mapping[Path, str],
     ) -> None:
         ensure_directory(output_dir)
         duplicates = DuplicateDetector(config.HASH_ALGORITHM)
-        reports = ReportService(self._logger)
         for index, document in enumerate(documents):
             if self._cancel_event.is_set():
                 break
@@ -146,9 +139,3 @@ class BatchService:
                 result = ExtractionResult(source=document, error=str(exc))
             summary.add(result)
             callbacks.on_file_done(index, result)
-        # Reports come last, so every image is on screen as early as possible.
-        for result in summary.results:
-            if result.output_folder is not None and not self._cancel_event.is_set():
-                reports.generate_all(
-                    ExtractionSummary([result], summary.started_at, result.output_folder),
-                    result.output_folder, report_formats)

@@ -90,7 +90,6 @@ Rectangle {
                 Label { width: body.width; wrapMode: Text.Wrap; text: root.info.version ? studio.t[root.info.version] : ""; quiet: true }
             }
             Btn { objectName: "copyImage"; Layout.fillWidth: true; glyph: "sheet"; text: studio.t.copy_image; onClicked: root.copyAsked() }
-            Btn { Layout.fillWidth: true; glyph: "folder"; text: studio.t.show_file; onClicked: studio.openPath(root.info.path) }
         }
     }
 }

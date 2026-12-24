@@ -12,7 +12,7 @@ from typing import Dict, Final, Tuple
 
 APP_NAME: Final[str] = "D-GITALCODE ExtractorX"
 PRODUCT_NAME: Final[str] = "ExtractorX"
-APP_VERSION: Final[str] = "3.1.0"
+APP_VERSION: Final[str] = "3.2.0"
 BRAND: Final[str] = "D-GITALCODE"
 COMPANY_SITE: Final[str] = "https://www.dgitalcode.com"
 SOURCE_PAGE: Final[str] = "https://github.com/dgitalcode/extractorx"
@@ -48,11 +48,10 @@ DEFAULT_OUTPUT_PARENT: Final[Path] = Path(
 SETTINGS_FILE: Final[Path] = APP_DIR / "settings.json"
 HISTORY_FILE: Final[Path] = LOGS_DIR / "history.json"
 
-OUTPUT_FOLDER_NAME: Final[str] = "Extracted_Images_ExtractorX"
 DUPLICATES_FOLDER: Final[str] = "DUPLICATES"
 LOG_FILENAME: Final[str] = "extraction.log"
 
-# Per-document report filenames (each source file gets its own reports).
+# Report filenames.
 REPORT_TXT_FILENAME: Final[str] = "Extraction_Report.txt"
 REPORT_PDF_FILENAME: Final[str] = "Contact_Sheet.pdf"
 REPORT_XLSX_FILENAME: Final[str] = "Excel_Report.xlsx"

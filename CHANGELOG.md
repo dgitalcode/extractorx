@@ -6,6 +6,23 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ---
 
+## [3.2.0] - Unreleased
+
+### Changed
+
+- Opening a document no longer writes anything in your folders. Pictures are saved only when you choose **Export**
+- "Identical files" and "Reports" in Settings now apply to the export. Reports are off until you choose them
+- Reports describe the exported files and no longer contain the full paths of your computer
+- "Save extracted images in" is the folder that the export window opens first
+- History lists your exports
+- A click on a document in the list opens the folder where it is
+
+### Fixed
+
+- Closing the window while an export is running no longer cuts it short
+
+---
+
 ## [3.1.0] - Unreleased
 
 ### Added

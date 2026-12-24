@@ -23,10 +23,8 @@ The last argument says what happens to files that are exactly the same: `separat
 
 ## Many documents
 
-`services.batch_service.BatchService.start(documents, output_dir, callbacks, duplicate_mode, report_formats)` works in its own thread. `BatchCallbacks` has `on_file_start`, `on_image`, `on_file_done` and `on_complete`; they are called from that thread. `cancel()` stops the work, also inside a document, and `wait(seconds)` waits for it to end.
-
-`report_formats` takes any of `txt`, `pdf`, `xlsx`, `metadata`.
+`services.batch_service.BatchService.start(documents, output_dir, callbacks, duplicate_mode)` works in its own thread. `BatchCallbacks` has `on_file_start`, `on_image`, `on_file_done` and `on_complete`; they are called from that thread. `cancel()` stops the work, also inside a document, and `wait(seconds)` waits for it to end.
 
 ## Export
 
-`services.export_service.export_images(images, folder, logger, image_format, max_side, as_zip)` takes `original`, `webp`, `jpg` or `png`. A `max_side` of 0 keeps the size; pictures are never enlarged.
+`services.export_service.export_images(images, folder, logger, image_format, max_side, as_zip, on_progress, duplicate_mode, report_formats)` takes `original`, `webp`, `jpg` or `png`. A `max_side` of 0 keeps the size; pictures are never enlarged. `report_formats` takes any of `txt`, `pdf`, `xlsx`, `metadata`.

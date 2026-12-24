@@ -12,7 +12,7 @@
 
 ## What is stored
 
-Extracted pictures and reports go to the folder chosen in Settings. The log and the history hold file names and folders, never document content. Previews live in a temporary folder that is removed when the app closes.
+Pictures and reports are written only by an export, in the folder chosen for it. The log and the history hold file names and folders, never document content. Previews and extracted pictures live in a temporary folder that is removed when the app closes, or by a later start if it was killed.
 
 ## Upkeep
 

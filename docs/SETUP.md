@@ -22,7 +22,7 @@ On macOS and Linux, activate with `source venv/bin/activate`. Version 3 was test
 
 | | From the source | From the EXE |
 |---|---|---|
-| Pictures | `output/` | The user's Pictures folder |
+| Folder the export window opens first | `output/` | The user's Pictures folder |
 | Settings and logs | next to `main.py` | `%LOCALAPPDATA%\ExtractorX` |
 
 The folder for pictures can be changed in Settings. `EXTRACTORX_OUTPUT_DIR` changes the default, and `EXTRACTORX_LOG_LEVEL` (for example `DEBUG`) the detail of the log.

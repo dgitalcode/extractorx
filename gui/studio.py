@@ -6,6 +6,7 @@ import queue
 import shutil
 import tempfile
 import threading
+import time
 import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -27,6 +28,9 @@ from services import windows_menu
 from services.settings_service import SettingsService
 from utils.format_utils import format_size
 from utils.path_utils import open_in_file_explorer
+
+
+ROOM_PREFIX = "extractorx_"
 
 
 class Studio(QObject):
@@ -58,9 +62,13 @@ class Studio(QObject):
         self._files = FileHandler(self._log)
         self._batch = BatchService(self._log)
         self._documents, self._sheet = Documents(self), Sheet(self)
-        self._previews = Path(tempfile.mkdtemp(prefix="extractorx_"))
+        # Nothing reaches the user's folders before an export: the pictures on the
+        # table live here, and the folder goes when the window closes.
+        self._room = Path(tempfile.mkdtemp(prefix=ROOM_PREFIX))
+        self._previews, self._pictures = self._room / "previews", self._room / "pictures"
+        self._previews.mkdir()
+        self._exporter: Optional[threading.Thread] = None
         self._busy = False
-        self._skipped_copies = 0
         self._export_done = self._export_total = 0
         self._batch_rows: List[int] = []
         self._clear_when_stopped = False
@@ -87,12 +95,24 @@ class Studio(QObject):
                              name="ExtractorX-Text").start()
 
     def close(self) -> None:
-        """Stop the work and remove the temporary previews."""
+        """Stop the work, let a running export finish, and remove the temporary files."""
         self._sheet.frames = []  # the reader skips what is no longer on the sheet
         self._to_read.put(None)
         self._batch.cancel()
         self._batch.wait(5)
-        shutil.rmtree(self._previews, ignore_errors=True)
+        if self._exporter is not None:
+            self._exporter.join()
+        shutil.rmtree(self._room, ignore_errors=True)
+
+    @staticmethod
+    def remove_leftovers() -> None:
+        """Delete the temporary files of a window that was killed, a day later or more."""
+        for room in Path(tempfile.gettempdir()).glob(f"{ROOM_PREFIX}*"):
+            try:
+                if room.is_dir() and time.time() - room.stat().st_mtime > 86400:
+                    shutil.rmtree(room, ignore_errors=True)
+            except OSError:
+                pass
 
     # ---------------------------------------------------------- properties
 
@@ -106,12 +126,14 @@ class Studio(QObject):
     settings = Property("QVariantMap", lambda self: dict(vars(self._settings.settings)),
                         notify=settingsChanged)
 
+    exportFolder = Property(QUrl, lambda self: QUrl.fromLocalFile(
+        self._settings.settings.output_dir), notify=settingsChanged)
     busy = Property(bool, lambda self: self._busy, notify=changed)
     imageCount = Property(int, lambda self: len(self._sheet.frames), notify=changed)
     shownCount = Property(int, lambda self: len(self._sheet.rows), notify=changed)
     copyCount = Property(
-        int, lambda self: sum(f.leader is not None for f in self._sheet.frames)
-        + self._skipped_copies, notify=changed)
+        int, lambda self: sum(f.leader is not None for f in self._sheet.frames),
+        notify=changed)
     smallCount = Property(int, lambda self: sum(f.small for f in self._sheet.frames),
                           notify=changed)
     hideSmall = Property(bool, lambda self: self._sheet.hide_small, notify=changed)
@@ -173,26 +195,24 @@ class Studio(QObject):
 
     @Slot()
     def newSheet(self) -> None:
-        """Empty the table. The extracted files stay on disk."""
-        if self._busy:
+        """Empty the table. Exported files stay on disk."""
+        if self._busy or self._export_total:  # an export still needs the pictures
             self._clear_when_stopped = True
             self._batch.cancel()
             return
         self._documents.clear()
         self._sheet.clear()
-        self._skipped_copies = self._unread = 0
-        for file in self._previews.iterdir():
-            try:
-                file.unlink(missing_ok=True)
-            except OSError:  # still being drawn; close() removes the whole folder
-                pass
+        self._unread = 0
+        # What is still being drawn or read stays; close() removes the whole folder.
+        for folder in (self._previews, self._pictures):
+            shutil.rmtree(folder, ignore_errors=True)
+        self._previews.mkdir(exist_ok=True)
         self.changed.emit()
 
     @Slot(int)
     def openDocumentFolder(self, row: int) -> None:
-        folder = self._documents.rows[row].folder
-        if folder is not None:
-            self.openPath(str(folder))
+        """Show where the document itself is."""
+        self.openPath(str(self._documents.rows[row].path))
 
     @Slot(int, str)
     def unlock(self, row: int, password: str) -> None:
@@ -213,13 +233,9 @@ class Studio(QObject):
             return
         self._batch_rows = batch_rows
         self._busy = True
-        settings = self._settings.settings
         known: List[Frame] = list(self._sheet.frames)
 
         def on_image(_index: int, image: ExtractedImage) -> None:
-            if image.saved_path is None:
-                self._image_found.emit(None, None)
-                return
             look = describe(image.saved_path, self._previews, uuid.uuid4().hex)
             twin, exact = find_twin(known, image, look)
             frame = Frame(image, look)
@@ -228,11 +244,10 @@ class Studio(QObject):
 
         self._batch.start(
             [d.path for d in waiting],
-            Path(settings.output_dir) / config.OUTPUT_FOLDER_NAME,
+            self._pictures,
             BatchCallbacks(self._file_started.emit, on_image,
                            self._file_finished.emit, self._batch_finished.emit),
-            settings.duplicate_mode, list(settings.report_formats),
-            {d.path: d.password for d in waiting if d.password})
+            "keep", {d.path: d.password for d in waiting if d.password})
         for document in waiting:  # not kept longer than needed
             document.password = ""
         self.changed.emit()
@@ -240,14 +255,11 @@ class Studio(QObject):
     def _on_file_started(self, index: int) -> None:
         self._set_state(index, "reading")
 
-    def _on_image_found(self, frame: Optional[Frame], twin: Any) -> None:
-        if frame is None:
-            self._skipped_copies += 1
-        else:
-            self._sheet.add(frame, *twin)
-            if self._can_read and frame.look and not frame.small:
-                self._unread += 1
-                self._to_read.put(frame)
+    def _on_image_found(self, frame: Frame, twin: Any) -> None:
+        self._sheet.add(frame, *twin)
+        if self._can_read and frame.look and not frame.small:
+            self._unread += 1
+            self._to_read.put(frame)
         for row, document in enumerate(self._documents.rows):
             if document.state == "reading":
                 document.images += 1
@@ -290,7 +302,7 @@ class Studio(QObject):
     def _on_file_finished(self, index: int, result: ExtractionResult) -> None:
         document = self._documents.rows[self._batch_rows[index]]
         document.images, document.skipped = result.total_images, result.skipped
-        document.error, document.folder = result.error or "", result.output_folder
+        document.error = result.error or ""
         self._set_state(index, "locked" if result.locked else "failed" if result.error else
                         "stopped" if result.cancelled else "done")
 
@@ -307,13 +319,9 @@ class Studio(QObject):
             self._clear_when_stopped = False
             self.newSheet()
             return
-        if not summary.output_dir.is_dir():
-            folder = self._settings.settings.output_dir
-            self.notice.emit(self._text("output_missing", folder), "problem", "")
         if summary.total_images:
-            self._history.add(summary)
             self.notice.emit(self._text("finished", self.count("image", len(self._sheet.frames))),
-                             "done", str(summary.output_dir))
+                             "done", "")
         if cancelled:
             for row, document in enumerate(self._documents.rows):
                 if document.state == "waiting":
@@ -379,7 +387,7 @@ class Studio(QObject):
             "pixels": f"{image.width} × {image.height}" if image.width else "",
             "weight": format_size(image.size_bytes), "format": image.format_folder,
             "colours": list(frame.look.colours) if frame.look else [],
-            "text": frame.text, "path": str(image.saved_path), "version": version,
+            "text": frame.text, "version": version,
             "copies": [{
                 "number": c.number, "source": c.image.source_document,
                 "place": self.place(c.image.where),
@@ -415,18 +423,21 @@ class Studio(QObject):
             return
         self._export_done, self._export_total = 0, len(frames)
         images = [f.image for f in frames]
+        settings = self._settings.settings
+        repeats, reports = settings.duplicate_mode, list(settings.report_formats)
 
         def work() -> None:
             try:
                 result = export_images(
                     images, Path(folder.toLocalFile()), self._log, image_format,
-                    max_side, as_zip, self._export_step.emit)
+                    max_side, as_zip, self._export_step.emit, repeats, reports)
             except OSError as exc:
                 self._log.error("Export failed: %s", exc)
                 result = ExportResult(Path(folder.toLocalFile()), failed=len(images))
             self._export_finished.emit(result)
 
-        threading.Thread(target=work, daemon=True, name="ExtractorX-Export").start()
+        self._exporter = threading.Thread(target=work, daemon=True, name="ExtractorX-Export")
+        self._exporter.start()
         self.changed.emit()
 
     def _on_export_step(self, done: int) -> None:
@@ -435,6 +446,8 @@ class Studio(QObject):
 
     def _on_export_finished(self, result: ExportResult) -> None:
         self._export_done = self._export_total = 0
+        if result.count:
+            self._history.add(result.summary)
         saved, after = self.count("image", result.count), format_size(result.bytes_after)
         if result.failed:
             self.notice.emit(
@@ -446,6 +459,9 @@ class Studio(QObject):
         else:
             self.notice.emit(self._text("exported_same", saved, after), "done",
                              str(result.target))
+        if self._clear_when_stopped:
+            self._clear_when_stopped = False
+            self.newSheet()
         self.changed.emit()
 
     # -------------------------------------------------- settings and links

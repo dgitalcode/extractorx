@@ -21,7 +21,7 @@ Imports only go down this list. `core/` has no interface code, so it can be used
 6. A Qt signal brings the result to the main thread, and `Sheet` adds the frame.
 7. A second thread reads the words of each picture afterwards, so it never delays the table.
 
-Reports are written last, so every picture is on screen as early as possible.
+The extracted pictures are in a temporary folder until then. `services.export_service` is the only code that writes pictures and reports in a folder of the user.
 
 ## Rules
 

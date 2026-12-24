@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import time
 import zipfile
 from pathlib import Path
@@ -71,6 +72,7 @@ def desk(qt):
     until(app, lambda: not studio.busy)
     studio.clearFilters()
     studio.newSheet()
+    studio.clearHistory()
     studio.set("language", "EN")
     assert problems == []
 
@@ -86,7 +88,9 @@ def test_read_filter_pick_and_export(desk, tmp_path):
     until(app, lambda: not studio.busy)
     assert (studio.imageCount, studio.copyCount) == (5, 2)
     assert [d.state for d in studio.documents.rows] == ["done", "done"]
-    assert notices[-1][1] == "done" and Path(notices[-1][2]).is_dir()
+    assert notices[-1][1:] == ("done", "")
+    # Reading writes nothing in the folders of the user.
+    assert not any((config.APP_DIR / "out").iterdir()) and studio.history == []
 
     studio.showView("unique")
     assert studio.shownCount == 3
@@ -119,8 +123,57 @@ def test_read_filter_pick_and_export(desk, tmp_path):
     studio.export(QUrl.fromLocalFile(str(target)), "original", 0, True)
     until(app, lambda: studio.exportTotal == 0)
     with zipfile.ZipFile(target / "ExtractorX_images.zip") as z:
-        assert len(z.namelist()) == 5
-    assert studio.history[0]["images"] == 5
+        names = z.namelist()
+        assert len(names) == 5 and sum(n.startswith("DUPLICATES/") for n in names) == 2
+    assert [h["images"] for h in studio.history] == [5, 1]
+    assert studio.history[0]["path"].endswith("ExtractorX_images.zip")
+
+
+def test_export_with_reports_and_without_repeats(desk, tmp_path):
+    app, _, studio, _ = desk
+    studio.addUrls([slides(tmp_path / "a.pptx", (1, 2)), slides(tmp_path / "b.pptx", (1,))])
+    until(app, lambda: not studio.busy)
+    studio.set("duplicate_mode", "skip")
+    studio.setReport("pdf", True)
+    studio.export(QUrl.fromLocalFile(str(tmp_path / "x")), "original", 0, False)
+    until(app, lambda: studio.exportTotal == 0)
+    studio.setReport("pdf", False)
+    studio.set("duplicate_mode", "separate")
+    assert sorted(f.name for f in (tmp_path / "x").iterdir()) == [
+        "Contact_Sheet.pdf", "a-001.png", "a-002.png"]
+
+
+def test_new_sheet_waits_for_the_export(desk, tmp_path):
+    app, _, studio, _ = desk
+    studio.addUrls([slides(tmp_path / "a.pptx", range(30))])
+    until(app, lambda: not studio.busy)
+    studio.export(QUrl.fromLocalFile(str(tmp_path / "x")), "webp", 0, False)
+    studio.newSheet()
+    assert studio.exportTotal and studio.imageCount == 30
+    until(app, lambda: studio.exportTotal == 0)
+    assert len(list((tmp_path / "x").iterdir())) == 30
+    assert studio.imageCount == 0 and not studio._pictures.exists()
+
+
+def test_closing_finishes_the_export_and_leaves_nothing(qt, tmp_path):
+    app = qt[0]
+    studio = app_module.Studio()
+    studio.addUrls([slides(tmp_path / "a.pptx", range(30))])
+    until(app, lambda: not studio.busy)
+    studio.export(QUrl.fromLocalFile(str(tmp_path / "x")), "webp", 0, False)
+    studio.close()
+    assert len(list((tmp_path / "x").iterdir())) == 30
+    assert not studio._room.exists()
+
+
+def test_old_temporary_folders_are_removed(tmp_path, monkeypatch):
+    monkeypatch.setattr("tempfile.tempdir", str(tmp_path))
+    for name in ("extractorx_old", "extractorx_new", "other"):
+        (tmp_path / name).mkdir()
+    for name in ("extractorx_old", "other"):
+        os.utime(tmp_path / name, (1, 1))
+    app_module.Studio.remove_leftovers()
+    assert sorted(f.name for f in tmp_path.iterdir()) == ["extractorx_new", "other"]
 
 
 def test_add_while_busy_and_new_sheet_while_busy(desk, tmp_path):
@@ -161,15 +214,14 @@ def test_wrong_and_damaged_files(desk, tmp_path):
     assert studio.documents.rows[0].state == "failed" and studio.documents.rows[0].error
 
 
-def test_output_folder_that_cannot_be_written(desk, tmp_path):
+def test_export_to_a_folder_that_cannot_be_written(desk, tmp_path):
     app, _, studio, notices = desk
-    before = studio.settings["output_dir"]
     (tmp_path / "file").write_text("x")
-    studio.set("output_dir", QUrl.fromLocalFile(str(tmp_path / "file")))
     studio.addUrls([slides(tmp_path / "a.pptx", (1,))])
     until(app, lambda: not studio.busy)
-    studio.set("output_dir", QUrl.fromLocalFile(before))
-    assert notices[-1][1] == "problem" and "Settings" in notices[-1][0]
+    studio.export(QUrl.fromLocalFile(str(tmp_path / "file")), "original", 0, False)
+    until(app, lambda: studio.exportTotal == 0)
+    assert notices[-1][1] == "problem" and studio.history == []
 
 
 @pytest.mark.parametrize("language", ["EN", "FR", "AR"])

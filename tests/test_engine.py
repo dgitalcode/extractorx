@@ -218,7 +218,7 @@ def batch(documents, out, log, cancel_after=None, **options):
     return box[0], seen
 
 
-def test_batch_reports_and_formula_names(tmp_path, log):
+def test_reports_and_formula_names(tmp_path, log):
     from PySide6.QtGui import QGuiApplication
     app = QGuiApplication.instance() or QGuiApplication([])
     documents = [
@@ -228,19 +228,36 @@ def test_batch_reports_and_formula_names(tmp_path, log):
     summary, seen = batch(documents, tmp_path / "out", log)
     assert (summary.files_processed, summary.files_failed, len(seen)) == (2, 1, 2)
     assert summary.duplicate_count == 1  # found across documents
-    for result in summary.results[:2]:
-        names = {f.name for f in result.output_folder.iterdir() if f.is_file()}
-        assert names == {"Extraction_Report.txt", "Contact_Sheet.pdf", "Excel_Report.xlsx", "Metadata.xlsx"}
-        with fitz.open(result.output_folder / "Contact_Sheet.pdf") as pdf:
-            assert pdf.page_count == 1 and len(pdf[0].get_images()) == 1
-    cell = load_workbook(summary.results[0].output_folder / "Metadata.xlsx").active["A5"]
-    assert cell.value == "=1+1.docx" and cell.data_type == "s"
+    assert not [f for f in (tmp_path / "out").rglob("*.*") if f.suffix != ".png"]
+
+    images, reports = [image for _, image in seen], ("txt", "pdf", "xlsx", "metadata")
+    names = {"Extraction_Report.txt", "Contact_Sheet.pdf", "Excel_Report.xlsx", "Metadata.xlsx"}
+    folder = tmp_path / "export"
+    done = export_images(images, folder, log, "webp", 100, duplicate_mode="separate",
+                         report_formats=reports)
+    assert names < {f.name for f in folder.iterdir()} and done.count == 2
+    with fitz.open(folder / "Contact_Sheet.pdf") as pdf:
+        assert pdf.page_count == 1 and len(pdf[0].get_images()) == 2
+    sheet = load_workbook(folder / "Metadata.xlsx").active
+    assert sheet["A5"].value == "=1+1.docx" and sheet["A5"].data_type == "s"
+    # The reports describe the exported files, not the originals.
+    assert (sheet["D5"].value, sheet["E5"].value) == ("WEBP", 100)
+    assert sheet["I6"].value.startswith("DUPLICATES/")
+    assert "2 documents" in (folder / "Extraction_Report.txt").read_text(encoding="utf-8")
+
+    first = (folder / "Metadata.xlsx").read_bytes()
+    export_images(images, folder, log, report_formats=["metadata"])
+    assert (folder / "Metadata.xlsx").read_bytes() == first and (folder / "Metadata_1.xlsx").is_file()
+
+    packed = export_images(images, tmp_path / "zip", log, as_zip=True, report_formats=reports)
+    with zipfile.ZipFile(packed.target) as z:
+        assert names < set(z.namelist()) and len(z.namelist()) == 6
     assert app is not None
 
 
 def test_cancel_stops_inside_a_document(tmp_path, log):
     path = archive(tmp_path / "a.docx", {f"word/media/{i}.png": data(picture(i)) for i in range(9)})
-    summary, seen = batch([path, path], tmp_path / "out", log, cancel_after=3, report_formats=[])
+    summary, seen = batch([path, path], tmp_path / "out", log, cancel_after=3)
     assert len(seen) == 3 and len(summary.results) == 1 and summary.results[0].cancelled
 
 
@@ -253,4 +270,4 @@ def test_unwritable_output_is_reported(tmp_path, log):
 def test_languages_have_the_same_keys():
     folder = Path(__file__).parent.parent / "resources/languages"
     keys = {f.stem: set(json.loads(f.read_text(encoding="utf-8"))) for f in folder.glob("*.json")}
-    assert keys["en"] == keys["fr"] == keys["ar"]
+    assert all(k == keys["en"] for k in keys.values())
