@@ -1,0 +1,6 @@
+# Tests, demo documents and the Windows build
+-r requirements.txt
+pytest>=8.0
+python-docx>=1.1
+python-pptx>=1.0
+pyinstaller>=6.10
