@@ -1,6 +1,6 @@
 # Privacy policy
 
-ExtractorX, by D-GITALCODE. Last updated on 24 December 2026.
+ExtractorX, by D-GITALCODE. Last updated on 25 December 2026.
 
 **ExtractorX works only on your computer.** It has no network code. It does not send your documents, pictures or passwords anywhere, it has no account, and it collects no usage data.
 
@@ -18,6 +18,8 @@ The password of a protected PDF is used once to open it. It is never saved.
 Text recognition uses the one built into Windows and runs offline.
 
 If you installed ExtractorX from the Microsoft Store, uninstalling it removes its settings, history and log. The pictures you exported stay where you saved them.
+
+**Version 3.1.0 and earlier** save the pictures and reports of each document as soon as they have read it, in your Pictures folder unless you choose another one in Settings, and the history lists those extractions. From version 3.2.0, pictures are saved only when you export them.
 
 ## Links
 
