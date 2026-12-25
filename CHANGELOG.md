@@ -6,7 +6,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ---
 
-## [3.2.0] - Unreleased
+## [3.2.0] - 2026-12-25
 
 ### Changed
 
@@ -23,7 +23,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ---
 
-## [3.1.0] - Unreleased
+## [3.1.0] - 2026-12-24
 
 ### Added
 
