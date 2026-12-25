@@ -211,7 +211,7 @@ class ReportService:
                 images_sheet.cell(
                     row=row, column=1,
                     value=image.saved_path.name if image.saved_path else "(skipped)",
-                )
+                ).data_type = "s"  # a name like "=1+1" is not a formula
                 images_sheet.cell(row=row, column=2, value=image.format_folder)
                 images_sheet.cell(row=row, column=3, value=image.size_bytes)
                 images_sheet.cell(row=row, column=4, value=image.sha256)

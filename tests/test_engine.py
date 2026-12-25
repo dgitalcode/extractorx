@@ -240,6 +240,8 @@ def test_reports_and_formula_names(tmp_path, log):
         assert pdf.page_count == 1 and len(pdf[0].get_images()) == 2
     sheet = load_workbook(folder / "Metadata.xlsx").active
     assert sheet["A5"].value == "=1+1.docx" and sheet["A5"].data_type == "s"
+    cells = [c for row in load_workbook(folder / "Excel_Report.xlsx")["Images"].iter_rows() for c in row]
+    assert any(str(c.value).startswith("=1+1") for c in cells) and not [c for c in cells if c.data_type == "f"]
     # The reports describe the exported files, not the originals.
     assert (sheet["D5"].value, sheet["E5"].value) == ("WEBP", 100)
     assert sheet["I6"].value.startswith("DUPLICATES/")

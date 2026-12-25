@@ -20,6 +20,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 ### Fixed
 
 - Closing the window while an export is running no longer cuts it short
+- A document whose name starts with "=" is written as text, not as a formula, in every Excel report
 
 ---
 
